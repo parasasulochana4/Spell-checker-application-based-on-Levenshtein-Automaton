@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentence Spell Checker</title>
+    <style>
+        :root {
+            --primary-color: #4a6fa5;
+            --error-color: #d32f2f;
+            --success-color: #388e3c;
+            --bg-color: #f5f7fa;
+            --text-color: #333;
+            --border-color: #ddd;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+        
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        h1 {
+            margin: 0;
+            font-size: 2em;
+        }
+        
+        .main-content {
+            padding: 20px;
+        }
+        
+        .input-section, .output-section {
+            margin-bottom: 20px;
+        }
+        
+        .section-title {
+            font-size: 1.2em;
+            margin-bottom: 15px;
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+        
+        textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 16px;
+            resize: vertical;
+            margin-bottom: 15px;
+        }
+        
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+        
+        select, button {
+            padding: 8px 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            opacity: 0.9;
+        }
+        
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        
+        #outputText {
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 15px;
+            min-height: 200px;
+            background-color: white;
+            white-space: pre-wrap;
+            line-height: 1.8;
+        }
+        
+        .sentence {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+        }
+        
+        .sentence.correct {
+            border-left: 4px solid var(--success-color);
+        }
+        
+        .sentence.has-errors {
+            border-left: 4px solid var(--error-color);
+        }
+        
+        .word {
+            position: relative;
+            display: inline;
+            white-space: nowrap;
+        }
+        
+        .misspelled {
+            border-bottom: 2px dashed var(--error-color);
+            cursor: pointer;
+            position: relative;
+        }
+        
+        .suggestions-panel {
+            position: absolute;
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+            z-index: 1000;
+            min-width: 200px;
+            max-width: 300px;
+            display: none;
+        }
+        
+        .suggestion-header {
+            padding: 8px 12px;
+            background-color: #f5f5f5;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: bold;
+        }
+        
+        .suggestion-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            display: block;
+            background: white;
+            transition: background-color 0.15s, transform 0.08s;
+        }
+
+        .suggestion-item:hover {
+            background-color: #fbfcff;
+            transform: translateY(-1px);
+        }
+
+        .suggestion-word {
+            font-weight: 700;
+            color: var(--primary-color);
+            margin-bottom: 6px;
+            display: block;
+            font-size: 1.02em;
+        }
+
+        .suggestion-definition {
+            font-size: 0.95em;
+            color: #444;
+            line-height: 1.45;
+            margin-bottom: 6px;
+        }
+
+        .suggestion-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .suggestion-action {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            cursor: pointer;
+        }
+        
+        .stats-panel {
+            background-color: #f9f9f9;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 4px;
+            border-left: 4px solid var(--primary-color);
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 10px;
+        }
+        
+        .stat-item {
+            text-align: center;
+            padding: 10px;
+            background: white;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+        
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+        
+        .error-message {
+            color: var(--error-color);
+            background-color: #ffebee;
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Sentence Spell Checker</h1>
+            <p>Check spelling in your sentences with multiple Levenshtein algorithms</p>
+        </header>
+        
+        <div class="main-content">
+            <div class="input-section">
+                <h2 class="section-title">Enter Your Text</h2>
+                <textarea id="inputText" placeholder="Type or paste your text here..."></textarea>
+                
+                <div class="controls">
+                    <div>
+                        <label for="maxDistance">Max Edit Distance:</label>
+                        <select id="maxDistance">
+                            <option value="1">1</option>
+                            <option value="2" selected>2</option>
+                            <option value="3">3</option>
+                        </select>
+                    </div>
+                    
+                    <button id="checkBtn" onclick="checkSpelling()">Check Spelling</button>
+                    <button id="clearBtn" onclick="clearText()">Clear</button>
+                </div>
+                
+                <div id="errorMessage" class="error-message"></div>
+            </div>
+            
+            <div class="output-section">
+                <h2 class="section-title">Checked Text</h2>
+                <div id="outputText">Your checked text will appear here...</div>
+                
+                <div class="stats-panel">
+                    <h3>Document Statistics</h3>
+                    <div class="stats-grid">
+                        <div class="stat-item">
+                            <div class="stat-value" id="totalSentences">0</div>
+                            <div class="stat-label">Sentences</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="totalWords">0</div>
+                            <div class="stat-label">Total Words</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="misspelledWords">0</div>
+                            <div class="stat-label">Misspelled</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="accuracy">100%</div>
+                            <div class="stat-label">Accuracy</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value" id="processingTime">0s</div>
+                            <div class="stat-label">Processing Time</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="suggestionsPanel" class="suggestions-panel"></div>
+
+    <script>
+        let currentMisspelledWord = null;
+        let currentElement = null;
+        let suggestionsPanel = document.getElementById('suggestionsPanel');
+        let checkInProgress = false;
+        
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, 5000);
+        }
+        
+        function checkSpelling() {
+            if (checkInProgress) {
+                showError('A spell check is already in progress');
+                return;
+            }
+            
+            const text = document.getElementById('inputText').value.trim();
+            const maxDistance = document.getElementById('maxDistance').value;
+            const outputText = document.getElementById('outputText');
+            const checkBtn = document.getElementById('checkBtn');
+            
+            if (!text) {
+                showError('Please enter some text to check');
+                return;
+            }
+            
+            // Show loading state
+            checkInProgress = true;
+            checkBtn.disabled = true;
+            checkBtn.textContent = 'Checking...';
+            outputText.innerHTML = '<div class="loading">Checking spelling... This may take a moment for large texts...</div>';
+            
+            // Hide any previous error
+            document.getElementById('errorMessage').style.display = 'none';
+            
+            // Make the request
+            fetch('/check', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    text: text,
+                    max_distance: maxDistance
+                })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                displayResults(data);
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showError(`An error occurred: ${error.message}. Please try again.`);
+            })
+            .finally(() => {
+                checkInProgress = false;
+                checkBtn.disabled = false;
+                checkBtn.textContent = 'Check Spelling';
+            });
+        }
+        
+        function displayResults(data) {
+            const outputText = document.getElementById('outputText');
+            
+            if (data.error) {
+                outputText.innerHTML = `<div class="error">${data.error}</div>`;
+                return;
+            }
+            
+            let html = '';
+            let sentenceIndex = 0;
+            
+            // Process each sentence
+            data.sentences.forEach(sentenceData => {
+                const hasErrors = sentenceData.misspelled > 0;
+                const sentenceClass = hasErrors ? 'has-errors' : 'correct';
+                
+                html += `<div class="sentence ${sentenceClass}" data-index="${sentenceIndex}">`;
+                
+                // Add each token in the sentence
+                sentenceData.tokens.forEach(token => {
+                    if (!token.is_word) {
+                        html += `<span>${token.token}</span>`;
+                        return;
+                    }
+                    
+                    if (token.is_correct) {
+                        html += `<span class="word">${token.token}</span>`;
+                    } else {
+                        const suggestions = token.suggestions || [];
+                        const safeToken = token.token.replace(/'/g, "\\'");
+                        const suggestionsJson = JSON.stringify(suggestions);
+                        // Encode the JSON so it is safe to include in an HTML attribute
+                        const encodedSuggestions = encodeURIComponent(suggestionsJson);
+                        
+                        html += `
+                            <span class="word">
+                                <span class="misspelled" 
+                                      data-token="${safeToken}" 
+                                      data-sentence="${sentenceIndex}"
+                                      data-suggestions="${encodedSuggestions}"
+                                      onclick="showSuggestions(event, '${safeToken}', ${sentenceIndex})">
+                                    ${token.token}
+                                </span>
+                            </span>
+                        `;
+                    }
+                    
+                    // Add a space after the word
+                    html += ' ';
+                });
+                
+                html += '</div>'; // Close sentence div
+                sentenceIndex++;
+            });
+            
+            outputText.innerHTML = html;
+            
+            // Update statistics
+            updateStatistics(data.statistics);
+        }
+        
+        function updateStatistics(stats) {
+            document.getElementById('totalSentences').textContent = stats.total_sentences;
+            document.getElementById('totalWords').textContent = stats.total_words;
+            document.getElementById('misspelledWords').textContent = stats.misspelled_words;
+            document.getElementById('accuracy').textContent = `${stats.accuracy.toFixed(1)}%`;
+            document.getElementById('processingTime').textContent = `${stats.processing_time.toFixed(2)}s`;
+        }
+        
+        function showSuggestions(event, word, sentenceIndex) {
+            // Hide any other open suggestion panels
+            hideSuggestions();
+            
+            // Store current word and element
+            currentMisspelledWord = word;
+            currentElement = event.target;
+            
+            // Create a unique ID for this suggestion panel
+            const panelId = `suggestions-${sentenceIndex}-${word}`;
+            
+            // Remove existing panel if it exists
+            const existingPanel = document.getElementById(panelId);
+            if (existingPanel) {
+                existingPanel.remove();
+            }
+            
+            // Create new panel
+            const panel = document.createElement('div');
+            panel.id = panelId;
+            panel.className = 'suggestions-panel';
+            
+            // Get the suggestions from the data attribute (decode first)
+            const rawSuggestions = event.target.getAttribute('data-suggestions') || '';
+            let suggestionsData = [];
+            try {
+                if (rawSuggestions) {
+                    suggestionsData = JSON.parse(decodeURIComponent(rawSuggestions));
+                }
+            } catch (e) {
+                // Fallback in case parsing fails
+                try {
+                    suggestionsData = JSON.parse(rawSuggestions || '[]');
+                } catch (e2) {
+                    suggestionsData = [];
+                }
+            }
+            
+            // Create the suggestion items
+            let suggestionItems = '';
+            if (suggestionsData && suggestionsData.length > 0) {
+                suggestionItems = suggestionsData.map(item => {
+                    let suggestion = item;
+                    let definition = "No definition available";
+                    
+                    // Handle both old string format and new object format
+                    if (typeof item === 'object' && item.word) {
+                        suggestion = item.word;
+                        definition = item.definition || "No definition available";
+                    }
+                    
+                    const safeSuggestion = suggestion.replace(/'/g, "'");
+                    return `
+                        <div class="suggestion-item">
+                            <div class="suggestion-meta">
+                                <div>
+                                    <div class="suggestion-word">${suggestion}</div>
+                                    <div class="suggestion-definition">${definition}</div>
+                                </div>
+                                <div>
+                                    <button class="suggestion-action" onclick="replaceWord('${word}', '${safeSuggestion}'); event.stopPropagation();">Use</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                suggestionItems = '<div class="suggestion-item">No suggestions found</div>';
+            }
+            
+            // Set the panel content
+            panel.innerHTML = `
+                <div class="suggestion-header">Suggestions for "${word}"</div>
+                ${suggestionItems}
+                <div class="suggestion-item" onclick="ignoreWord('${word}', ${sentenceIndex})">Ignore</div>
+                <div class="suggestion-item" onclick="addToDictionary('${word}')">Add to Dictionary</div>
+            `;
+            
+            // Add the panel to the document
+            document.body.appendChild(panel);
+            
+            // Position the panel
+            const rect = event.target.getBoundingClientRect();
+            panel.style.top = `${rect.bottom + window.scrollY + 5}px`;
+            panel.style.left = `${rect.left + window.scrollX}px`;
+            panel.style.display = 'block';
+            
+            // Prevent event from bubbling up
+            event.stopPropagation();
+        }
+        
+        function replaceWord(oldWord, newWord) {
+            function escapeRegExp(s) {
+                return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            }
+
+            if (currentElement) {
+                // Replace the word in the output
+                currentElement.textContent = newWord;
+                currentElement.classList.remove('misspelled');
+
+                // Also update the input textarea so the correction persists
+                try {
+                    const textarea = document.getElementById('inputText');
+                    if (textarea) {
+                        const rawText = textarea.value;
+                        const sentences = rawText.split(/(?<=[.!?])\s+/);
+                        const sentIdxAttr = currentElement.getAttribute('data-sentence');
+                        const tokenAttr = currentElement.getAttribute('data-token') || oldWord;
+                        const token = tokenAttr.replace(/\\'/g, "'");
+
+                        if (sentIdxAttr !== null) {
+                            const sentIdx = parseInt(sentIdxAttr, 10);
+                            if (!isNaN(sentIdx) && sentIdx < sentences.length) {
+                                const re = new RegExp("\\b" + escapeRegExp(token) + "\\b");
+                                sentences[sentIdx] = sentences[sentIdx].replace(re, newWord);
+                                textarea.value = sentences.join(' ');
+                            } else {
+                                // fallback: replace first occurrence in the whole text
+                                const re2 = new RegExp("\\b" + escapeRegExp(oldWord) + "\\b");
+                                textarea.value = rawText.replace(re2, newWord);
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.error('Failed to update textarea:', e);
+                }
+
+                // Update the statistics
+                const misspelledCount = document.querySelectorAll('.misspelled').length;
+                const totalWords = parseInt(document.getElementById('totalWords').textContent);
+                const accuracy = ((totalWords - misspelledCount) / totalWords * 100).toFixed(1);
+
+                document.getElementById('misspelledWords').textContent = misspelledCount;
+                document.getElementById('accuracy').textContent = `${accuracy}%`;
+
+                // Update sentence class if no more errors
+                const sentence = currentElement.closest('.sentence');
+                if (sentence && !sentence.querySelector('.misspelled')) {
+                    sentence.classList.remove('has-errors');
+                    sentence.classList.add('correct');
+                }
+
+                // Hide the suggestions panel
+                hideSuggestions();
+            }
+        }
+        
+        function ignoreWord(word, sentenceIndex) {
+            // Just hide the suggestions panel
+            hideSuggestions();
+        }
+        
+        function addToDictionary(word) {
+            // In a real app, you would send this to the server to add to the dictionary
+            console.log(`Adding "${word}" to dictionary`);
+            
+            // For now, just hide the suggestions
+            hideSuggestions();
+        }
+        
+        function hideSuggestions() {
+            document.querySelectorAll('.suggestions-panel').forEach(panel => {
+                panel.remove(); // Remove the panel instead of just hiding it
+            });
+            currentMisspelledWord = null;
+            currentElement = null;
+        }
+        
+        function clearText() {
+            document.getElementById('inputText').value = '';
+            document.getElementById('outputText').innerHTML = 'Your checked text will appear here...';
+            document.getElementById('totalSentences').textContent = '0';
+            document.getElementById('totalWords').textContent = '0';
+            document.getElementById('misspelledWords').textContent = '0';
+            document.getElementById('accuracy').textContent = '100%';
+            document.getElementById('processingTime').textContent = '0s';
+        }
+        
+        // Close suggestions when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.suggestions-panel') && !event.target.classList.contains('misspelled')) {
+                hideSuggestions();
+            }
+        });
+        
+        // Allow Ctrl+Enter to check spelling
+        document.getElementById('inputText').addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                checkSpelling();
+            }
+        });
+    </script>
+</body>
+</html>
